@@ -259,6 +259,33 @@ const CALC_PLAN_V7 = [
   ["2027-01-18", "Aquecimento (10 min, de cabeça): 3 derivadas — produto, quociente e cadeia", "Escreve sempre as 2 parcelas (u′v + uv′) e o fator interior da cadeia. Confere depois"]
 ];
 
+// plano v8 (8/12/2026): semana 9 a 15/12 (teste de IA a 15/12) + 20 min diários de bases de Cálculo
+const FIM_SESSAO = "No fim (2 min, escrito por ti): o que fiz sozinho e quantos certos · onde precisei de ajuda · padrão P1-P8. Regista previsto vs real.";
+const BASES_NOTA = "Despejo de 5 min de memória, depois escreve «acerto X em 10». Confirma sempre derivando o resultado. Tira os exercícios das Séries 1-6 e do calculo.txt";
+const PLANO_V8 = [
+  ["2026-12-09", "calc", "Cálculo · bases (20 min, 09:00): despejo 5 min + 10 primitivas", BASES_NOTA + ". Inclui 2 de sin/cos (sinal), 2 de 1/u e 1/u², 2 de ln vs arctan (x²+a²), 2 de substituição simples (du/3)"],
+  ["2026-12-09", "ia", "IA · risco limitado + provider vs deployer (90 min, 09:30): 3 casos a frio", "Despejo 5 min. Antes de cada caso escreve a nota prevista (/8). Cada resposta: classificação com o nome exato, dever e quem o tem, risco ético com causa técnica, 2 melhorias. " + FIM_SESSAO],
+  ["2026-12-10", "calc", "Cálculo · bases (20 min): despejo 5 min + 10 derivadas", BASES_NOTA + ". Regra da cadeia, produto e quociente: escreve sempre as 2 parcelas"],
+  ["2026-12-10", "ia", "IA · temas do teste passado (90 min): refazer a frio as perguntas", "Despejo 5 min. Nota prevista antes de cada caso. Lista os termos técnicos que perdeste. " + FIM_SESSAO],
+  ["2026-12-11", "calc", "Cálculo · bases (20 min): álgebra (simplificar, fatorizar) + 5 primitivas", BASES_NOTA],
+  ["2026-12-11", "ia", "IA · RGPD (finalidade, base legal, consentimento, DPIA) + refazer só os erros de quinta (90 min)", "Despejo 5 min. Nota prevista antes de cada caso. " + FIM_SESSAO],
+  ["2026-12-11", "calc", "Cálculo · refazer a frio (45 min) os exercícios das séries em que usaste ajuda", "10 min sozinho antes de pedir pista. Só conta como sabido quando sai certo sozinho em 2 dias diferentes"],
+  ["2026-12-12", "calc", "Cálculo · bases (20 min): mistura de derivadas e primitivas", BASES_NOTA],
+  ["2026-12-12", "ia", "IA · simulacro completo, 90 min com tempo, sem apontamentos (de manhã; jantar às 16h)", "Nenhuma pergunta em branco: se não sabes, escreve o método. Nota prevista antes. " + FIM_SESSAO],
+  ["2026-12-13", "calc", "Cálculo · bases (20 min): 10 exercícios dos erros da semana", BASES_NOTA],
+  ["2026-12-13", "ia", "IA · erros do simulacro + folha de termos técnicos feita por ti (90 min)", "A folha é tua: 1 página, sem copiar do Claude. " + FIM_SESSAO],
+  ["2026-12-13", "calc", "Cálculo · refazer sozinho o que falhou na quarta e sexta (30 min)", "Só conta se sair certo sozinho"],
+  ["2026-12-13", "", "Check-in de domingo (15 min)", "Leva: captura do Passion Timer, exercícios feitos sozinho e certos, previsto vs real, notas novas"],
+  ["2026-12-14", "calc", "Cálculo · bases (20 min): 10 exercícios", BASES_NOTA],
+  ["2026-12-14", "ia", "IA · ler a folha de termos + 1 caso curto a frio (45 min). Deitar cedo", "Nada de matéria nova. " + FIM_SESSAO],
+  ["2026-12-15", "calc", "Cálculo · bases (20 min): 10 exercícios (de manhã)", BASES_NOTA],
+  ["2026-12-15", "ia", "IA · reler a folha de termos (30 min, de manhã). Teste às 13:00", "Nada de matéria nova. No teste, nenhuma pergunta em branco"]
+];
+const PLANO_V8_EVENTS = [
+  ["e-plano8-teste-ia", "Teste de IA", "2026-12-15", "13:00", "teste", "ia"],
+  ["e-plano8-checkin-1", "Check-in de domingo", "2026-12-13", "", "tarefa", ""]
+];
+
 const calcPlanTasks = (discId, plan = CALC_PLAN, prefix = 't-calc-plano-') => plan.map(([date, avail, blocks, title], i) => ({
   id: `${prefix}${i + 1}`, title, date, disciplineId: discId, done: false,
   note: `Disponível: ${avail} · ${blocks} ${blocks === 1 ? 'bloco' : 'blocos'}`
@@ -377,6 +404,31 @@ function normalizeState(s) {
       if (!ids.has(id)) st.tasks.push(Object.assign({ id, title, date, disciplineId: cid, done: false }, note ? { note } : {}));
     });
     st.calcPlanV7 = true;
+  }
+  if (!st.planoV8) {
+    const calc = st.disciplines.find(d => d.id === 'd-calculo') || st.disciplines.find(d => /c[aá]lculo/i.test(d.name));
+    const ia = st.disciplines.find(d => d.id === 'd-ia') || st.disciplines.find(d => /intelig/i.test(d.name));
+    const idOf = k => (k === 'calc' ? (calc ? calc.id : '') : k === 'ia' ? (ia ? ia.id : '') : '');
+    // tira as tarefas por fazer dos planos antigos e as atrasadas anteriores a 9/12 (as concluídas, as «Sem prazo»
+    // e as tuas tarefas futuras ficam); guarda uma cópia neste aparelho
+    const isOld = t => !t.done && (/^t-calc-plano\d*-\d+$/.test(t.id) || (dueOf(t) && dueOf(t) < '2026-12-09'));
+    const dueOf = t => (t.start && t.end ? t.end : t.date);
+    const removed = st.tasks.filter(isOld);
+    try { if (removed.length) localStorage.setItem('estudo-tarefas-removidas-v8', JSON.stringify(removed)); } catch (e) {}
+    st.tasks = st.tasks.filter(t => !isOld(t));
+    const ids = new Set(st.tasks.map(t => t.id));
+    PLANO_V8.forEach(([date, k, title, note], i) => {
+      const id = `t-plano8-${i + 1}`;
+      if (!ids.has(id)) st.tasks.push({ id, title, date, disciplineId: idOf(k), done: false, note });
+    });
+    const evIds = new Set(st.events.map(ev => ev.id));
+    PLANO_V8_EVENTS.forEach(([id, title, date, time, type, k]) => {
+      const cid = idOf(k);
+      if (evIds.has(id)) return;
+      if (type === 'teste' && st.events.some(ev => ev.date === date && ev.disciplineId === cid && ev.type === 'teste')) return;
+      st.events.push({ id, title, date, time, disciplineId: cid, type });
+    });
+    st.planoV8 = true;
   }
   if (!st.addedPagarUni) {
     if (!st.events.some(ev => ev.id === 'e-pagar-uni')) {

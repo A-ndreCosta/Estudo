@@ -286,6 +286,44 @@ const PLANO_V8_EVENTS = [
   ["e-plano8-checkin-1", "Check-in de domingo", "2026-12-13", "", "tarefa", ""]
 ];
 
+// plano v9 (21/12/2026): TOT (11/01) e Cálculo (22/01). A tarefa exata de cada dia está no projeto da cadeira.
+const PLANO_V9 = (() => {
+  const out = [];
+  const add = (d, k, title, note) => out.push([d, k, title, note]);
+  const days = (a, b) => { const r = []; const d = new Date(a + 'T12:00:00'); const e = new Date(b + 'T12:00:00'); for (; d <= e; d.setDate(d.getDate() + 1)) r.push(d.toISOString().slice(0, 10)); return r; };
+  const CALC = 'Abre o projeto de Cálculo: «hoje é DD/MM, tenho X min». 20 min de bases primeiro. Fecha com 1 exercício a frio e as 3 linhas.';
+  const TOT = 'Abre o projeto de TOT: «hoje é DD/MM». Revisão, despejo, tema, explicar sem ver, pergunta com nota. Fecha com as 3 linhas.';
+  days('2026-12-21', '2026-12-23').forEach(d => {
+    add(d, 'calc', 'Cálculo · 90 min: bases + pendentes das Séries 1-8 (calculo.txt)', CALC);
+    add(d, 'tot', d === '2026-12-21' ? 'TOT · 60 min: 1.ª sessão — mapa de temas e slides' : 'TOT · 60 min: tema do dia', TOT);
+  });
+  days('2026-12-27', '2027-01-03').forEach(d => {
+    add(d, 'calc', 'Cálculo · 90 min: bases + Séries 9 a 11', CALC);
+    add(d, 'tot', 'TOT · 60 min: tema do dia', TOT);
+  });
+  days('2027-01-04', '2027-01-10').forEach(d => {
+    add(d, 'calc', 'Cálculo · 45 min: bases + fila de pendentes + série nova', CALC);
+    const t = d === '2027-01-06' || d === '2027-01-09' ? 'TOT · 90 min: simulacro completo com tempo + correção'
+      : d === '2027-01-10' ? 'TOT · folha de termos (escrita por ti) + erros dos simulacros. Cama cedo'
+      : 'TOT · 90 min: temas e perguntas que falhaste';
+    add(d, 'tot', t, d === '2027-01-09' ? TOT + ' Começa a folha de termos.' : TOT);
+  });
+  days('2027-01-12', '2027-01-21').forEach(d => {
+    const sim = ['2027-01-13', '2027-01-16', '2027-01-19'].includes(d);
+    add(d, 'calc', sim ? 'Cálculo · simulacro de exame completo, com tempo, sem pistas + correção'
+      : d === '2027-01-21' ? 'Cálculo · erros dos simulacros + formulário (máx. 1h30). Cama cedo'
+      : 'Cálculo · 2 a 3h: erros do simulacro + fila de pendentes + série nova', CALC);
+  });
+  add('2027-01-22', 'calc', 'Exame de Cálculo às 14h: de manhã só 20 min de formulário', 'Nenhuma pergunta em branco: escreve o método.');
+  ['2026-12-27', '2027-01-03', '2027-01-10', '2027-01-17'].forEach(d =>
+    add(d, '', 'Check-in de domingo (15 min) no projeto «melhorar os meus estudos»', 'Leva: captura do Passion Timer, feitos sozinho e certos, previsto vs real.'));
+  return out;
+})();
+const PLANO_V9_EVENTS = [
+  ['e-plano9-tot-freq', 'Frequência de TOT', '2027-01-11', '', 'teste', 'tot'],
+  ['e-plano9-tot-freq2', 'Frequência de TOT (2.ª fase)', '2027-01-25', '', 'teste', 'tot']
+];
+
 const calcPlanTasks = (discId, plan = CALC_PLAN, prefix = 't-calc-plano-') => plan.map(([date, avail, blocks, title], i) => ({
   id: `${prefix}${i + 1}`, title, date, disciplineId: discId, done: false,
   note: `Disponível: ${avail} · ${blocks} ${blocks === 1 ? 'bloco' : 'blocos'}`
@@ -429,6 +467,30 @@ function normalizeState(s) {
       st.events.push({ id, title, date, time, disciplineId: cid, type });
     });
     st.planoV8 = true;
+  }
+  if (!st.planoV9) {
+    const calc = st.disciplines.find(d => d.id === 'd-calculo') || st.disciplines.find(d => /c[aá]lculo/i.test(d.name));
+    const tot = st.disciplines.find(d => d.id === 'd-tot') || st.disciplines.find(d => d.name.trim().toUpperCase() === 'TOT');
+    const idOf = k => (k === 'calc' ? (calc ? calc.id : '') : k === 'tot' ? (tot ? tot.id : '') : '');
+    // tira as tarefas por fazer já atrasadas (anteriores a 21/12); guarda uma cópia neste aparelho
+    const dueOf = t => (t.start && t.end ? t.end : t.date);
+    const isOld = t => !t.done && dueOf(t) && dueOf(t) < '2026-12-21';
+    const removed = st.tasks.filter(isOld);
+    try { if (removed.length) localStorage.setItem('estudo-tarefas-removidas-v9', JSON.stringify(removed)); } catch (e) {}
+    st.tasks = st.tasks.filter(t => !isOld(t));
+    const ids = new Set(st.tasks.map(t => t.id));
+    PLANO_V9.forEach(([date, k, title, note], i) => {
+      const id = `t-plano9-${i + 1}`;
+      if (!ids.has(id)) st.tasks.push({ id, title, date, disciplineId: idOf(k), done: false, note: note.replace('DD/MM', date.slice(8, 10) + '/' + date.slice(5, 7)) });
+    });
+    const evIds = new Set(st.events.map(ev => ev.id));
+    PLANO_V9_EVENTS.forEach(([id, title, date, time, type, k]) => {
+      const cid = idOf(k);
+      if (evIds.has(id)) return;
+      if (st.events.some(ev => ev.date === date && ev.disciplineId === cid && ev.type === 'teste')) return;
+      st.events.push({ id, title, date, time, disciplineId: cid, type });
+    });
+    st.planoV9 = true;
   }
   if (!st.addedPagarUni) {
     if (!st.events.some(ev => ev.id === 'e-pagar-uni')) {

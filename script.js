@@ -324,6 +324,21 @@ const PLANO_V9_EVENTS = [
   ['e-plano9-tot-freq2', 'Frequência de TOT (2.ª fase)', '2027-01-25', '', 'teste', 'tot']
 ];
 
+// datas de janeiro (29/12/2026): só ACRESCENTA eventos e 2 ensaios, não apaga nem altera nada
+const DATAS_V10_EVENTS = [
+  ['e-v10-ia-1', 'Exame de IA (1.ª fase, só se precisares)', '2027-01-05', 'd-ia'],
+  ['e-v10-fp-apres', 'Fund. Programação: apresentação do projeto (confirma no Fenix+)', '2027-01-07', 'd-fp'],
+  ['e-v10-fad-oral', 'Análise de Dados: discussão oral do projeto (15 min)', '2027-01-08', 'd-fad'],
+  ['e-v10-fad-1', 'Exame de Análise de Dados (1.ª fase)', '2027-01-14', 'd-fad'],
+  ['e-v10-fp-rep', 'Fund. Programação: reposição de mini-testes (só se faltaste)', '2027-01-15', 'd-fp'],
+  ['e-v10-ia-2', 'Exame de IA (2.ª fase)', '2027-01-27', 'd-ia'],
+  ['e-v10-fad-2', 'Exame de Análise de Dados (2.ª fase)', '2027-01-28', 'd-fad']
+];
+const DATAS_V10_TASKS = [
+  ['t-v10-1', 'Programação · ensaiar a apresentação em voz alta', '2027-01-06', 'd-fp'],
+  ['t-v10-2', 'Análise de Dados · ensaiar a discussão oral em voz alta', '2027-01-07', 'd-fad']
+];
+
 const calcPlanTasks = (discId, plan = CALC_PLAN, prefix = 't-calc-plano-') => plan.map(([date, avail, blocks, title], i) => ({
   id: `${prefix}${i + 1}`, title, date, disciplineId: discId, done: false,
   note: `Disponível: ${avail} · ${blocks} ${blocks === 1 ? 'bloco' : 'blocos'}`
@@ -491,6 +506,21 @@ function normalizeState(s) {
       st.events.push({ id, title, date, time, disciplineId: cid, type });
     });
     st.planoV9 = true;
+  }
+  if (!st.datasV10) {
+    const has = id => (st.disciplines.some(d => d.id === id) ? id : '');
+    const evIds = new Set(st.events.map(ev => ev.id));
+    DATAS_V10_EVENTS.forEach(([id, title, date, d]) => {
+      const cid = has(d);
+      if (evIds.has(id)) return;
+      if (cid && st.events.some(ev => ev.date === date && ev.disciplineId === cid && ev.type === 'teste')) return;
+      st.events.push({ id, title, date, time: '', disciplineId: cid, type: 'teste' });
+    });
+    const ids = new Set(st.tasks.map(t => t.id));
+    DATAS_V10_TASKS.forEach(([id, title, date, d]) => {
+      if (!ids.has(id)) st.tasks.push({ id, title, date, disciplineId: has(d), done: false });
+    });
+    st.datasV10 = true;
   }
   if (!st.addedPagarUni) {
     if (!st.events.some(ev => ev.id === 'e-pagar-uni')) {

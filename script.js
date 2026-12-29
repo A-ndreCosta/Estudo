@@ -326,13 +326,10 @@ const PLANO_V9_EVENTS = [
 
 // datas de janeiro (29/12/2026): só ACRESCENTA eventos e 2 ensaios, não apaga nem altera nada
 const DATAS_V10_EVENTS = [
-  ['e-v10-ia-1', 'Exame de IA (1.ª fase, só se precisares)', '2027-01-05', 'd-ia'],
   ['e-v10-fp-apres', 'Fund. Programação: apresentação do projeto (confirma no Fenix+)', '2027-01-07', 'd-fp'],
   ['e-v10-fad-oral', 'Análise de Dados: discussão oral do projeto (15 min)', '2027-01-08', 'd-fad'],
   ['e-v10-fad-1', 'Exame de Análise de Dados (1.ª fase)', '2027-01-14', 'd-fad'],
-  ['e-v10-fp-rep', 'Fund. Programação: reposição de mini-testes (só se faltaste)', '2027-01-15', 'd-fp'],
-  ['e-v10-ia-2', 'Exame de IA (2.ª fase)', '2027-01-27', 'd-ia'],
-  ['e-v10-fad-2', 'Exame de Análise de Dados (2.ª fase)', '2027-01-28', 'd-fad']
+  ['e-v10-fp-rep', 'Fund. Programação: reposição de mini-testes (só se faltaste)', '2027-01-15', 'd-fp']
 ];
 const DATAS_V10_TASKS = [
   ['t-v10-1', 'Programação · ensaiar a apresentação em voz alta', '2027-01-06', 'd-fp'],
@@ -521,6 +518,12 @@ function normalizeState(s) {
       if (!ids.has(id)) st.tasks.push({ id, title, date, disciplineId: has(d), done: false });
     });
     st.datasV10 = true;
+  }
+  if (!st.datasV11) {
+    // IA sai do calendário; a 28/01 (2.ª fase) só vai a Cálculo
+    const fora = ['e-v10-ia-1', 'e-v10-ia-2', 'e-v10-fad-2'];
+    st.events = st.events.filter(ev => !fora.includes(ev.id));
+    st.datasV11 = true;
   }
   if (!st.addedPagarUni) {
     if (!st.events.some(ev => ev.id === 'e-pagar-uni')) {

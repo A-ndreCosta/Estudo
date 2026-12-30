@@ -525,6 +525,14 @@ function normalizeState(s) {
     st.events = st.events.filter(ev => !fora.includes(ev.id));
     st.datasV11 = true;
   }
+  if (!st.datasV12) {
+    // horário do grupo (Programação) e sala da oral de Análise de Dados
+    st.events.forEach(ev => {
+      if (ev.id === 'e-v10-fp-apres') Object.assign(ev, { title: 'Fund. Programação: discussão do projeto, 14:00-14:30, ISCTE-Sintra (sala no Moodle)', date: '2027-01-07', time: '14:00' });
+      if (ev.id === 'e-v10-fad-oral') ev.title = 'Análise de Dados: apresentação oral (hora do grupo no Moodle)';
+    });
+    st.datasV12 = true;
+  }
   if (!st.addedPagarUni) {
     if (!st.events.some(ev => ev.id === 'e-pagar-uni')) {
       st.events.push({ id: 'e-pagar-uni', title: 'Pagar universidade', date: '2026-10-21', time: '20:00', disciplineId: '', type: 'tarefa', repeat: 'monthly' });
